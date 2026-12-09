@@ -9,18 +9,13 @@ export async function GET() {
     if (!user) return unauthorized();
     if (getSessionSetup(user) !== 'voiceAgent') return forbidden();
 
+    const agents = await listVoiceAgents('private');
     if (!isAdmin(user)) {
       // Regular users only see explicitly allowed agents from the account's own space
-      const agents = await listVoiceAgents('private');
       return Response.json(agents.filter((a) => user.voiceAgentIds?.includes(a.id)));
     }
 
-    // Admins also get the read-only presets shared with every account
-    const [privateAgents, publicAgents] = await Promise.all([
-      listVoiceAgents('private'),
-      listVoiceAgents('public'),
-    ]);
-    return Response.json([...privateAgents, ...publicAgents]);
+    return Response.json(agents);
   } catch (error) {
     console.error('Error getting voice agents:', error);
     const status = error instanceof VoiceAgentsApiError ? error.status : 500;

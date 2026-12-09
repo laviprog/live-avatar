@@ -9,9 +9,12 @@ export interface Avatar {
   type: string;
   status: string;
   name: string;
+  originalName?: string;
+  customName?: string | null;
   preview_url: string;
   is_expired: boolean;
   default_voice: Voice | null;
+  customVoiceAgentId?: string | null;
   created_at: string;
   updated_at: string;
   error_message: string | null;

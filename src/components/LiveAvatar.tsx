@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
@@ -180,9 +181,12 @@ export const LiveAvatar = () => {
   const avatarId = selectedAvatarIds[avatarSource];
   const selectedAvatar = currentAvatars.find((avatar) => avatar.id === avatarId);
   const voiceId = selectedAvatar?.default_voice?.id ?? '';
-  // Per-user setting from USERS: a voice agent brings its own voice and context
+  const hasCustomVoiceAgent = Boolean(selectedAvatar?.customVoiceAgentId);
+  // Per-user setting from DB: a voice agent brings its own voice and context
   const usesVoiceAgent = user?.sessionSetup === 'voiceAgent';
-  const canStart = Boolean(avatarId && language && (usesVoiceAgent ? voiceAgentId : voiceId));
+  const canStart = Boolean(
+    avatarId && language && (hasCustomVoiceAgent || (usesVoiceAgent ? voiceAgentId : voiceId))
+  );
 
   const loadFormData = useCallback(async () => {
     try {
@@ -311,9 +315,11 @@ export const LiveAvatar = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          usesVoiceAgent
-            ? { avatarId, language, voiceAgentId }
-            : { avatarId, language, voiceId, contextId }
+          hasCustomVoiceAgent
+            ? { avatarId, language }
+            : usesVoiceAgent
+              ? { avatarId, language, voiceAgentId }
+              : { avatarId, language, voiceId, contextId }
         ),
       });
 
@@ -437,13 +443,23 @@ export const LiveAvatar = () => {
                   </span>
                 )}
               </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="cursor-pointer text-white/70 hover:text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded transition-colors"
-              >
-                Выйти
-              </button>
+              <div className="flex items-center gap-4">
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    className="text-white/70 hover:text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded transition-colors"
+                  >
+                    Админка
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="cursor-pointer text-white/70 hover:text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded transition-colors"
+                >
+                  Выйти
+                </button>
+              </div>
             </div>
           )}
           <div className="text-center mb-2">
@@ -566,9 +582,11 @@ export const LiveAvatar = () => {
 
                   <div className="mt-2 flex min-h-6 items-center justify-between gap-3 text-xs text-white/45">
                     <span className="truncate">
-                      {usesVoiceAgent
-                        ? 'Голос задаётся голосовым агентом'
-                        : (selectedAvatar?.default_voice?.name ?? 'Голос по умолчанию не задан')}
+                      {hasCustomVoiceAgent
+                        ? ''
+                        : usesVoiceAgent
+                          ? 'Голос задаётся голосовым агентом'
+                          : (selectedAvatar?.default_voice?.name ?? 'Голос по умолчанию не задан')}
                     </span>
                     {avatarSource === 'public' && hasMorePublicAvatars && (
                       <button
@@ -587,54 +605,55 @@ export const LiveAvatar = () => {
               </div>
             </div>
 
-            {usesVoiceAgent ? (
-              <div className="w-full">
-                <label
-                  htmlFor="voice-agent-select"
-                  className="block mb-1 text-sm font-medium text-white"
-                >
-                  Голосовой агент
-                </label>
-                <select
-                  id="voice-agent-select"
-                  value={voiceAgentId ?? ''}
-                  onChange={(e) => setVoiceAgentId(e.target.value)}
-                  disabled={voiceAgents.length === 0}
-                  className="w-full px-4 py-3 rounded-lg bg-white/5 text-white text-lg border border-white/10 focus:outline-none focus:border-white/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {voiceAgents.length === 0 && (
-                    <option value="">Нет доступных голосовых агентов</option>
-                  )}
-                  {voiceAgents.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.is_public ? `${agent.name} (публичный)` : agent.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="w-full">
-                <label
-                  htmlFor="context-select"
-                  className="block mb-1 text-sm font-medium text-white"
-                >
-                  Контекст
-                </label>
-                <select
-                  id="context-select"
-                  value={contextId ?? ''}
-                  onChange={(e) => handleContextChange(e.target.value)}
-                  className="w-full px-4 py-3 rounded-lg bg-white/5 text-white text-lg border border-white/10 focus:outline-none focus:border-white/30 transition-colors"
-                >
-                  <option value="">Не выбран</option>
-                  {contexts.map((context) => (
-                    <option key={context.id} value={context.id}>
-                      {context.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {!hasCustomVoiceAgent &&
+              (usesVoiceAgent ? (
+                <div className="w-full">
+                  <label
+                    htmlFor="voice-agent-select"
+                    className="block mb-1 text-sm font-medium text-white"
+                  >
+                    Голосовой агент
+                  </label>
+                  <select
+                    id="voice-agent-select"
+                    value={voiceAgentId ?? ''}
+                    onChange={(e) => setVoiceAgentId(e.target.value)}
+                    disabled={voiceAgents.length === 0}
+                    className="w-full px-4 py-3 rounded-lg bg-white/5 text-white text-lg border border-white/10 focus:outline-none focus:border-white/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {voiceAgents.length === 0 && (
+                      <option value="">Нет доступных голосовых агентов</option>
+                    )}
+                    {voiceAgents.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.is_public ? `${agent.name} (публичный)` : agent.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="w-full">
+                  <label
+                    htmlFor="context-select"
+                    className="block mb-1 text-sm font-medium text-white"
+                  >
+                    Контекст
+                  </label>
+                  <select
+                    id="context-select"
+                    value={contextId ?? ''}
+                    onChange={(e) => handleContextChange(e.target.value)}
+                    className="w-full px-4 py-3 rounded-lg bg-white/5 text-white text-lg border border-white/10 focus:outline-none focus:border-white/30 transition-colors"
+                  >
+                    <option value="">Не выбран</option>
+                    {contexts.map((context) => (
+                      <option key={context.id} value={context.id}>
+                        {context.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
 
             <div className="w-full">
               <label htmlFor="lang-select" className="block mb-1 text-sm font-medium text-white">

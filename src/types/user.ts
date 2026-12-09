@@ -15,6 +15,17 @@ export interface AppUser {
   sessionSetup?: SessionSetup;
 }
 
+export interface AdminUser {
+  email: string;
+  role: UserRole;
+  sessionSetup: SessionSetup;
+  avatarIds: string[];
+  contextIds: string[];
+  voiceAgentIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SessionUser {
   email: string;
   role: UserRole;

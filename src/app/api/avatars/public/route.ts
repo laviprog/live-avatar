@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { forbidden, unauthorized } from '@/lib/auth/responses';
 import { getCurrentUser } from '@/lib/auth/session';
 import { isAdmin } from '@/lib/auth/users';
+import { applyAvatarSettings, getAllAvatarSettings } from '@/lib/live-avatar/avatar-settings';
 import { getPublicAvatarPage, PublicAvatarsApiError } from '@/lib/live-avatar/public-avatars';
 
 const DEFAULT_PAGE_SIZE = 24;
@@ -37,7 +38,11 @@ export async function GET(request: NextRequest) {
     }
 
     const avatars = await getPublicAvatarPage(page, pageSize);
-    return Response.json(avatars);
+    const settings = getAllAvatarSettings();
+    return Response.json({
+      ...avatars,
+      results: applyAvatarSettings(avatars.results, settings),
+    });
   } catch (error) {
     console.error('Error getting public avatars data:', error);
 
