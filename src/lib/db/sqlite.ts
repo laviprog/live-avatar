@@ -35,6 +35,21 @@ function initSchema(db: DatabaseSync): void {
       custom_name TEXT,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS avatars (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      live_avatar_id TEXT NOT NULL,
+      mode TEXT NOT NULL CHECK (mode IN ('persona', 'voiceAgent')),
+      voice_id TEXT,
+      voice_name TEXT,
+      context_id TEXT,
+      voice_agent_id TEXT,
+      language TEXT NOT NULL DEFAULT 'ru',
+      preview_url TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   const columns = db.prepare('PRAGMA table_info(avatar_settings)').all() as Array<{ name: string }>;

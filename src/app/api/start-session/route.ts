@@ -1,17 +1,13 @@
 import type { NextRequest } from 'next/server';
 import { forbidden, unauthorized } from '@/lib/auth/responses';
 import { getCurrentUser } from '@/lib/auth/session';
-import { getSessionSetup, isAdmin } from '@/lib/auth/users';
+import { isAdmin } from '@/lib/auth/users';
 import { type LiveAvatarResponse, liveAvatarFetch } from '@/lib/live-avatar/api';
-import { getAvatarSetting } from '@/lib/live-avatar/avatar-settings';
+import { getOurAvatarById } from '@/lib/live-avatar/avatars-repo';
 import { getVoiceAgent, SUPPORTED_AGENT_TYPE } from '@/lib/live-avatar/voice-agents';
 
 interface StartSessionRequestBody {
   avatarId?: string;
-  language?: string;
-  voiceAgentId?: string | null;
-  voiceId?: string;
-  contextId?: string | null;
 }
 
 interface SessionTokenData {
@@ -28,56 +24,43 @@ export async function POST(request: NextRequest) {
     if (!user) return unauthorized();
 
     const body: StartSessionRequestBody = await request.json().catch(() => ({}));
-    const { avatarId, language, voiceAgentId, voiceId, contextId } = body;
-    if (!avatarId || !language) return badRequest('Аватар и язык обязательны');
+    const avatarId = body.avatarId?.trim();
+    if (!avatarId) return badRequest('Выберите аватара');
 
-    const avatarCustomVoiceAgentId = getAvatarSetting(avatarId);
-    let effectiveVoiceAgentId: string | null = null;
-
-    if (avatarCustomVoiceAgentId) {
-      if (!isAdmin(user) && !user.avatarIds?.includes(avatarId)) {
-        return forbidden('Доступ к аватару запрещён');
-      }
-      effectiveVoiceAgentId = avatarCustomVoiceAgentId;
-    } else {
-      const setup = getSessionSetup(user);
-      if (setup === 'voiceAgent' && !voiceAgentId) return badRequest('Выберите голосового агента');
-      if (setup === 'persona' && voiceAgentId) {
-        return badRequest('Голосовые агенты недоступны для этого пользователя');
-      }
-      if (setup === 'persona' && !voiceId) return badRequest('Голос аватара обязателен');
-
-      if (!isAdmin(user)) {
-        const allowed =
-          user.avatarIds?.includes(avatarId) &&
-          (voiceAgentId
-            ? user.voiceAgentIds?.includes(voiceAgentId)
-            : !contextId || user.contextIds?.includes(contextId));
-        if (!allowed) return forbidden('Доступ к аватару, агенту или контексту запрещён');
-      }
-      effectiveVoiceAgentId = voiceAgentId ?? null;
+    if (!isAdmin(user) && !user.avatarIds?.includes(avatarId)) {
+      return forbidden('Доступ к аватару запрещён');
     }
 
-    if (effectiveVoiceAgentId) {
-      const agent = await getVoiceAgent(effectiveVoiceAgentId);
+    const avatar = getOurAvatarById(avatarId);
+    if (!avatar) {
+      return badRequest('Аватар не найден');
+    }
+
+    if (avatar.mode === 'voiceAgent') {
+      if (!avatar.voiceAgentId) {
+        return badRequest('У аватара не задан голосовой агент');
+      }
+      const agent = await getVoiceAgent(avatar.voiceAgentId);
       if (!agent) return badRequest('Голосовой агент не найден');
       if (agent.agent_type !== SUPPORTED_AGENT_TYPE) {
         return badRequest('Поддерживаются только агенты типа LiveAvatar');
       }
+    } else if (!avatar.voiceId) {
+      return badRequest('У аватара не задан голос');
     }
 
     const res = await liveAvatarFetch('/v1/sessions/token', {
       method: 'POST',
       body: JSON.stringify({
         mode: 'FULL',
-        avatar_id: avatarId,
-        ...(effectiveVoiceAgentId
-          ? { voice_agent: { id: effectiveVoiceAgentId, language } }
+        avatar_id: avatar.liveAvatarId,
+        ...(avatar.mode === 'voiceAgent'
+          ? { voice_agent: { id: avatar.voiceAgentId, language: avatar.language } }
           : {
               avatar_persona: {
-                voice_id: voiceId,
-                ...(contextId && { context_id: contextId }),
-                language,
+                voice_id: avatar.voiceId,
+                ...(avatar.contextId && { context_id: avatar.contextId }),
+                language: avatar.language,
               },
             }),
       }),

@@ -28,3 +28,27 @@ export interface AvatarPage {
 }
 
 export type AvatarSource = 'personal' | 'public';
+
+export type AvatarMode = 'persona' | 'voiceAgent';
+
+export interface OurAvatar {
+  id: string;
+  name: string;
+  liveAvatarId: string;
+  mode: AvatarMode;
+  voiceId: string | null;
+  voiceName: string | null;
+  contextId: string | null;
+  voiceAgentId: string | null;
+  language: string;
+  previewUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserAvatarOption {
+  id: string;
+  name: string;
+  previewUrl: string;
+  mode: AvatarMode;
+}
