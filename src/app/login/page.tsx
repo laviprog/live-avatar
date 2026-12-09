@@ -83,7 +83,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading || !email || !password}
-          className="w-full px-6 py-3 rounded-lg bg-white/10 text-white font-medium text-lg border border-white/20 hover:bg-white/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full px-6 py-3 rounded-lg cursor-pointer bg-white/10 text-white font-medium text-lg border border-white/20 hover:bg-white/20 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 transition-[background-color,transform] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
         >
           {loading ? 'Вход...' : 'Войти'}
         </button>

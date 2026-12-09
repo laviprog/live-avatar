@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { LANGUAGE_LIST } from '@/data/languages';
 import { BASE_PATH } from '@/lib/utils';
@@ -184,92 +184,92 @@ export const LiveAvatar = () => {
   const usesVoiceAgent = user?.sessionSetup === 'voiceAgent';
   const canStart = Boolean(avatarId && language && (usesVoiceAgent ? voiceAgentId : voiceId));
 
-  useEffect(() => {
-    const loadFormData = async () => {
-      try {
-        setIsDataLoading(true);
-        setDataError(null);
+  const loadFormData = useCallback(async () => {
+    try {
+      setIsDataLoading(true);
+      setDataError(null);
 
-        // The public catalog is admin-only and contexts vs voice agents depend on the user's
-        // setup, so those requests wait for the profile
-        const userRequest = getCurrentUser();
-        const usesAgents = userRequest.then((u) => u?.sessionSetup === 'voiceAgent');
-        const [
-          fetchedAvatars,
-          fetchedPublicAvatars,
-          fetchedContexts,
-          fetchedVoiceAgents,
-          fetchedUser,
-        ] = await Promise.all([
-          getAvatars(),
-          userRequest.then((u) => (u?.role === 'admin' ? getPublicAvatars(1) : EMPTY_AVATAR_PAGE)),
-          usesAgents.then((agents) => (agents ? [] : getContexts())),
-          usesAgents.then((agents) => (agents ? getVoiceAgents() : [])),
-          userRequest,
-        ]);
+      // The public catalog is admin-only and contexts vs voice agents depend on the user's
+      // setup, so those requests wait for the profile
+      const userRequest = getCurrentUser();
+      const usesAgents = userRequest.then((u) => u?.sessionSetup === 'voiceAgent');
+      const [
+        fetchedAvatars,
+        fetchedPublicAvatars,
+        fetchedContexts,
+        fetchedVoiceAgents,
+        fetchedUser,
+      ] = await Promise.all([
+        getAvatars(),
+        userRequest.then((u) => (u?.role === 'admin' ? getPublicAvatars(1) : EMPTY_AVATAR_PAGE)),
+        usesAgents.then((agents) => (agents ? [] : getContexts())),
+        usesAgents.then((agents) => (agents ? getVoiceAgents() : [])),
+        userRequest,
+      ]);
 
-        setAvatars(fetchedAvatars);
-        setPublicAvatars(fetchedPublicAvatars.results);
-        setPublicAvatarCount(fetchedPublicAvatars.count);
-        setHasMorePublicAvatars(Boolean(fetchedPublicAvatars.next));
-        setContexts(fetchedContexts);
-        setVoiceAgents(fetchedVoiceAgents);
-        setUser(fetchedUser);
+      setAvatars(fetchedAvatars);
+      setPublicAvatars(fetchedPublicAvatars.results);
+      setPublicAvatarCount(fetchedPublicAvatars.count);
+      setHasMorePublicAvatars(Boolean(fetchedPublicAvatars.next));
+      setContexts(fetchedContexts);
+      setVoiceAgents(fetchedVoiceAgents);
+      setUser(fetchedUser);
 
-        const storedPreferences = readStoredFormPreferences();
-        const personalAvatarId = fetchedAvatars.some(
-          (avatar) => avatar.id === storedPreferences?.selectedAvatarIds?.personal
-        )
-          ? storedPreferences?.selectedAvatarIds?.personal
-          : fetchedAvatars[0]?.id;
-        const publicAvatarId = fetchedPublicAvatars.results.some(
-          (avatar) => avatar.id === storedPreferences?.selectedAvatarIds?.public
-        )
-          ? storedPreferences?.selectedAvatarIds?.public
-          : fetchedPublicAvatars.results[0]?.id;
-        // Fall back to the public catalog only when it is available and nothing personal is
-        const restoredAvatarSource: AvatarSource =
-          publicAvatarId && (storedPreferences?.avatarSource === 'public' || !personalAvatarId)
-            ? 'public'
-            : 'personal';
-        const restoredContextId =
-          storedPreferences?.contextId === null
-            ? null
-            : fetchedContexts.some((context) => context.id === storedPreferences?.contextId)
-              ? storedPreferences?.contextId
-              : (fetchedContexts[0]?.id ?? null);
-        const restoredLanguage = LANGUAGE_LIST.some(
-          (item) => item.value === storedPreferences?.language
-        )
-          ? storedPreferences?.language
-          : 'ru';
+      const storedPreferences = readStoredFormPreferences();
+      const personalAvatarId = fetchedAvatars.some(
+        (avatar) => avatar.id === storedPreferences?.selectedAvatarIds?.personal
+      )
+        ? storedPreferences?.selectedAvatarIds?.personal
+        : fetchedAvatars[0]?.id;
+      const publicAvatarId = fetchedPublicAvatars.results.some(
+        (avatar) => avatar.id === storedPreferences?.selectedAvatarIds?.public
+      )
+        ? storedPreferences?.selectedAvatarIds?.public
+        : fetchedPublicAvatars.results[0]?.id;
+      // Fall back to the public catalog only when it is available and nothing personal is
+      const restoredAvatarSource: AvatarSource =
+        publicAvatarId && (storedPreferences?.avatarSource === 'public' || !personalAvatarId)
+          ? 'public'
+          : 'personal';
+      const restoredContextId =
+        storedPreferences?.contextId === null
+          ? null
+          : fetchedContexts.some((context) => context.id === storedPreferences?.contextId)
+            ? storedPreferences?.contextId
+            : (fetchedContexts[0]?.id ?? null);
+      const restoredLanguage = LANGUAGE_LIST.some(
+        (item) => item.value === storedPreferences?.language
+      )
+        ? storedPreferences?.language
+        : 'ru';
 
-        setSelectedAvatarIds({
-          personal: personalAvatarId ?? '',
-          public: publicAvatarId ?? '',
-        });
-        setAvatarSource(restoredAvatarSource);
-        setContextId(restoredContextId ?? null);
-        // Keep the saved agent if it is still available, otherwise default to the first one
-        setVoiceAgentId(
-          fetchedVoiceAgents.find((agent) => agent.id === storedPreferences?.voiceAgentId)?.id ??
-            fetchedVoiceAgents[0]?.id ??
-            null
-        );
-        setLanguage(restoredLanguage ?? 'ru');
-        setNoInterrupt(storedPreferences?.noInterrupt ?? false);
-        setFormPreferencesReady(true);
-      } catch (error) {
-        console.error('Failed to load form data:', error);
-        setDataError('Не удалось загрузить данные. Попробуйте ещё раз.');
-        toast.error('Не удалось загрузить данные формы');
-      } finally {
-        setIsDataLoading(false);
-      }
-    };
-
-    loadFormData();
+      setSelectedAvatarIds({
+        personal: personalAvatarId ?? '',
+        public: publicAvatarId ?? '',
+      });
+      setAvatarSource(restoredAvatarSource);
+      setContextId(restoredContextId ?? null);
+      // Keep the saved agent if it is still available, otherwise default to the first one
+      setVoiceAgentId(
+        fetchedVoiceAgents.find((agent) => agent.id === storedPreferences?.voiceAgentId)?.id ??
+          fetchedVoiceAgents[0]?.id ??
+          null
+      );
+      setLanguage(restoredLanguage ?? 'ru');
+      setNoInterrupt(storedPreferences?.noInterrupt ?? false);
+      setFormPreferencesReady(true);
+    } catch (error) {
+      console.error('Failed to load form data:', error);
+      setDataError('Не удалось загрузить данные. Попробуйте ещё раз.');
+      toast.error('Не удалось загрузить данные формы');
+    } finally {
+      setIsDataLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadFormData();
+  }, [loadFormData]);
 
   useEffect(() => {
     if (!formPreferencesReady) return;
@@ -413,8 +413,8 @@ export const LiveAvatar = () => {
           <p className="text-red-400 text-lg">{dataError}</p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
-            className="px-6 py-3 rounded-lg bg-white/10 text-white font-medium border border-white/20 hover:bg-white/20 transition-colors"
+            onClick={() => void loadFormData()}
+            className="px-6 py-3 rounded-lg cursor-pointer bg-white/10 text-white font-medium border border-white/20 hover:bg-white/20 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 transition-[background-color,transform]"
           >
             Повторить
           </button>
@@ -440,7 +440,7 @@ export const LiveAvatar = () => {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="text-white/70 hover:text-white underline underline-offset-2 transition-colors"
+                className="cursor-pointer text-white/70 hover:text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded transition-colors"
               >
                 Выйти
               </button>
@@ -466,7 +466,7 @@ export const LiveAvatar = () => {
                         aria-pressed={isActive}
                         disabled={isDisabled}
                         onClick={() => setAvatarSource(source)}
-                        className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,transform] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 ${
+                        className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-medium cursor-pointer transition-[background-color,color,transform] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 ${
                           isActive
                             ? 'bg-white text-black shadow-sm'
                             : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
@@ -684,7 +684,7 @@ export const LiveAvatar = () => {
               type="button"
               onClick={handleStartFullSession}
               disabled={startingSession || !canStart}
-              className="w-full px-6 py-3 rounded-lg bg-white/10 text-white font-medium text-lg border border-white/20 hover:bg-white/20 active:scale-[0.96] transition-[background-color,transform] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-6 py-3 rounded-lg cursor-pointer bg-white/10 text-white font-medium text-lg border border-white/20 hover:bg-white/20 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 transition-[background-color,transform] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {startingSession ? 'Запуск...' : 'Начать сессию'}
             </button>

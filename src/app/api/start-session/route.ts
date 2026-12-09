@@ -1,9 +1,9 @@
-import type {NextRequest} from 'next/server';
-import {forbidden, unauthorized} from '@/lib/auth/responses';
-import {getCurrentUser} from '@/lib/auth/session';
-import {getSessionSetup, isAdmin} from '@/lib/auth/users';
-import {liveAvatarFetch, type LiveAvatarResponse} from '@/lib/live-avatar/api';
-import {getVoiceAgent, SUPPORTED_AGENT_TYPE} from '@/lib/live-avatar/voice-agents';
+import type { NextRequest } from 'next/server';
+import { forbidden, unauthorized } from '@/lib/auth/responses';
+import { getCurrentUser } from '@/lib/auth/session';
+import { getSessionSetup, isAdmin } from '@/lib/auth/users';
+import { type LiveAvatarResponse, liveAvatarFetch } from '@/lib/live-avatar/api';
+import { getVoiceAgent, SUPPORTED_AGENT_TYPE } from '@/lib/live-avatar/voice-agents';
 
 interface StartSessionRequestBody {
   avatarId?: string;
