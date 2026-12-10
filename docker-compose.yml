@@ -12,7 +12,7 @@ services:
     env_file:
       - .env.production
     volumes:
-      - ./data:/app/data
+      - ./data:/app/data:z
     networks:
       - live-avatar-network
     restart: unless-stopped
